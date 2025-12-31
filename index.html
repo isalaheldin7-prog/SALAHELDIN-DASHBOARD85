@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<title>Ultimate Trading Terminal - Full</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root {
+    --bg:#020617; --card:#0f172a; --accent:#22c55e; --danger:#ef4444; --info:#38bdf8; --text:#f1f5f9; --muted:#64748b;
+}
+* { box-sizing:border-box; }
+body { margin:0; font-family:'Cairo',sans-serif; background:var(--bg); color:var(--text); }
+.main-container { display:grid; grid-template-columns:1fr 360px; gap:15px; padding:15px; height:100vh; overflow:hidden; }
+.left-side { display:flex; flex-direction:column; gap:15px; overflow-y:auto; }
+.right-side { display:flex; flex-direction:column; gap:15px; }
+
+.card { background:var(--card); padding:15px; border-radius:10px; border:1px solid #1e293b; }
+h3 { margin-top:0; color:var(--info); font-size:1.1rem; border-bottom:1px solid #1e293b; padding-bottom:5px; }
+
+/* Sidebar Menu */
+.sidebar { position:fixed; left:-250px; top:0; width:250px; height:100%; background:#161b22; transition:.3s; z-index:1000; padding:15px; }
+.sidebar.open { left:0; }
+.hamburger { position:fixed; top:15px; left:15px; cursor:pointer; z-index:1100; }
+.hamburger div { width:30px; height:4px; background:#fff; margin:6px 0; border-radius:2px; transition:.3s; }
+
+/* Dashboard */
+.dashboard-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin-bottom:10px; }
+.stat-box { background:#1e293b; padding:10px; border-radius:6px; text-align:center; }
+.stat-box small { display:block; font-size:11px; color:var(--muted); }
+.stat-box b { font-size:14px; color:#fff; }
+
+/* Summary Top 3 */
+.summary-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:10px; }
+.summary-box { background:#1e293b; padding:12px; border-radius:8px; text-align:center; }
+.summary-box b { font-size:16px; display:block; }
+
+/* Add Trade */
+.add-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+.add-grid input, .add-grid select, .add-grid textarea { width:100%; padding:10px; border-radius:6px; border:1px solid #334155; background:var(--bg); color:white; }
+.add-grid textarea { grid-column:span 4; resize:none; }
+.btn-save { grid-column:span 4; padding:12px; background:var(--accent); color:#000; font-weight:bold; cursor:pointer; border:none; border-radius:6px; transition:.3s; }
+.btn-save:hover { opacity:.9; transform:translateY(-2px); }
+
+/* Trade Log */
+.table-wrapper { overflow-x:auto; border-radius:6px; border:1px solid #1e293b; }
+table { width:100%; border-collapse:collapse; min-width:1400px; }
+th, td { padding:10px; text-align:center; border-bottom:1px solid #1e293b; }
+th { background:#1e293b; color:var(--info); }
+
+/* Calendar */
+.cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; }
+.cal-day { padding:10px 5px; border-radius:6px; text-align:center; font-size:12px; cursor:pointer; border:1px solid transparent; }
+.cal-win { background:rgba(34,197,94,0.2); border-color:var(--accent); }
+.cal-loss { background:rgba(239,68,68,0.2); border-color:var(--danger); }
+
+/* Chart */
+.chart-container { width:100%; height:300px; }
+
+/* AI */
+.ai-content { background: rgba(56,189,248,0.05); padding:12px; border-radius:6px; border-left:4px solid var(--accent); font-size:13px; line-height:1.5; }
+
+/* Scroll animation for Trade Log */
+@keyframes scroll-h { 0% {scrollLeft:0;} 50% {scrollLeft:9999px;} 100% {scrollLeft:0;} }
+.scroll-table { overflow:auto; animation:scroll-h 20s linear infinite; }
+
+@media (max-width:1100px){.main-container{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+
+<div class="hamburger" onclick="toggleSidebar()"><div></div><div></div><div></div></div>
+<div class="sidebar" id="sidebar">
+<h3>Menu</h3>
+<!-- يمكنك وضع روابط هنا -->
+</div>
+
+<div class="main-container">
+<div class="left-side">
+<div class="card"><div class="summary-grid" id="summaryTop"></div></div>
+<div class="card"><h3>Dashboard (15 Fields)</h3><div class="dashboard-grid" id="dashboard"></div></div>
+<div class="card"><h3>Equity Curve</h3><div class="chart-container"><canvas id="equityChart"></canvas></div></div>
+<div class="card"><h3>Add Trade (14 Fields)</h3>
+<div class="add-grid">
+<input type="date" id="t-date">
+<input type="text" id="t-sym" placeholder="Symbol (XAUUSD)">
+<select id="t-type"><option>Buy</option><option>Sell</option></select>
+<input type="number" id="t-lot" placeholder="Lot">
+<input type="number" id="t-entry" placeholder="Entry">
+<input type="number" id="t-exit" placeholder="Exit">
+<input type="number" id="t-sl" placeholder="SL">
+<input type="number" id="t-tp" placeholder="TP">
+<select id="t-status"><option>Running</option><option>Hit TP</option><option>Hit SL</option><option>Closed Manual</option></select>
+<input type="text" id="t-time-in" placeholder="Time In">
+<input type="text" id="t-time-out" placeholder="Time Out">
+<input type="text" id="t-strat" placeholder="Strategy">
+<textarea id="t-note" placeholder="Notes..."></textarea>
+<select id="t-rating"><option>⭐⭐⭐⭐⭐</option><option>⭐⭐⭐</option><option>⭐</option></select>
+<button class="btn-save" onclick="saveTrade()">Save Trade & Update 45 Fields</button>
+</div></div>
+
+<div class="card"><h3>Trade Log (16 Columns)</h3>
+<button class="btn-save" style="background:var(--info);color:#000;margin-bottom:8px;" onclick="exportCSV()">Export CSV</button>
+<div class="table-wrapper scroll-table">
+<table>
+<thead><tr id="table-head"></tr></thead>
+<tbody id="table-body"></tbody>
+</table>
+</div>
+</div>
+</div>
+
+<div class="right-side">
+<div class="card"><h3>AI Assistant</h3><div class="ai-content" id="ai-msg">Waiting for trades...</div></div>
+<div class="card"><h3>Calendar</h3><div class="cal-grid" id="cal-grid"></div></div>
+<div class="card"><h3>Settings</h3>
+<small>Starting Capital ($)</small><input type="number" id="s-cap" value="10000">
+<small>Target ($)</small><input type="number" id="s-target" value="10800">
+<small>Daily DD (%)</small><input type="number" id="s-dd" value="5">
+<small>Max DD (%)</small><input type="number" id="s-mdd" value="10">
+<button class="btn-save" style="background:var(--info);color:#000;margin-top:5px;" onclick="updateSystem()">Update Settings</button>
+</div>
+</div>
+</div>
+
+<script>
+const dLabels=["Total Equity","Starting Balance","Today P/L","Today Loss","Trades","Win Rate","Profit Factor","Avg Win","Avg Loss","Best Win","Worst Loss","Remaining Target","Daily DD","Max DD","Account Status"];
+const summaryTopLabels=["Total Equity","Today P/L","Remaining Target"];
+const lHeaders=["#","Date","Symbol","Type","Lot","Entry","Exit","TP","SL","Status","Time In","Time Out","Strategy","Notes","Rating","P/L","Pips","Balance %","Delete"];
+let trades=JSON.parse(localStorage.getItem('trades_master'))||[];
+let chartObj;
+
+function toggleSidebar(){document.getElementById('sidebar').classList.toggle('open');}
+
+function init(){
+    const dash=document.getElementById('dashboard');
+    dLabels.forEach((l,i)=>dash.innerHTML+=`<div class="stat-box"><small>${l}</small><b id="dv-${i}">0%</b></div>`);
+    const head=document.getElementById('table-head');
+    lHeaders.forEach(h=>head.innerHTML+=`<th>${h}</th>`);
+    const cal=document.getElementById('cal-grid');
+    for(let i=1;i<=31;i++) cal.innerHTML+=`<div class="cal-day" id="day-${i}">${i}</div>`;
+    updateSystem();
+}
+
+function saveTrade(){
+    const t={id:Date.now(), date:document.getElementById('t-date').value,
+        sym:document.getElementById('t-sym').value,type:document.getElementById('t-type').value,
+        lot:parseFloat(document.getElementById('t-lot').value), ent:parseFloat(document.getElementById('t-entry').value),
+        ext:parseFloat(document.getElementById('t-exit').value), sl:parseFloat(document.getElementById('t-sl').value),
+        tp:parseFloat(document.getElementById('t-tp').value), status:document.getElementById('t-status').value,
+        tin:document.getElementById('t-time-in').value,tout:document.getElementById('t-time-out').value,
+        strat:document.getElementById('t-strat').value,note:document.getElementById('t-note').value,
+        rating:document.getElementById('t-rating').value
+    };
+    const cap=parseFloat(document.getElementById('s-cap').value);
+    t.pnl=((t.ext-t.ent)*t.lot*100)*(t.type==='Sell'?-1:1);
+    t.pips=Math.abs(t.ext-t.ent)*10;
+    trades.push(t);
+    localStorage.setItem('trades_master',JSON.stringify(trades));
+    updateSystem();
+}
+
+function updateSystem(){
+    const cap=parseFloat(document.getElementById('s-cap').value);
+    const target=parseFloat(document.getElementById('s-target').value);
+    let cur=cap, win=0, winSum=0, lossSum=0;
+    let todayPnl=0, todayStr=new Date().toISOString().slice(0,10);
+    let body=document.getElementById('table-body'); body.innerHTML='';
+    let chartData=[cap];
+    trades.forEach((t,i)=>{
+        cur+=t.pnl;
+        chartData.push(cur);
+        if(t.pnl>0){win++;winSum+=t.pnl;} else{lossSum+=Math.abs(t.pnl);}
+        if(t.date===todayStr) todayPnl+=t.pnl;
+        const balPerc=((cur/cap)*100).toFixed(2);
+        body.innerHTML+=`<tr>
+<td>${i+1}</td><td>${t.date}</td><td>${t.sym}</td><td>${t.type}</td><td>${t.lot}</td><td>${t.ent}</td><td>${t.ext}</td>
+<td>${t.tp}</td><td>${t.sl}</td><td>${t.status}</td><td>${t.tin}</td><td>${t.tout}</td><td>${t.strat}</td>
+<td>${t.note}</td><td>${t.rating}</td><td style="color:${t.pnl>=0?'var(--accent)':'var(--danger)'}">${((t.pnl/cap)*100).toFixed(2)}%</td>
+<td>${t.pips}</td><td>${balPerc}%</td>
+<td onclick="deleteTrade(${t.id})" style="cursor:pointer">🗑️</td>
+</tr>`;
+    });
+
+    // Dashboard
+    dLabels.forEach((l,i)=>{
+        let val='0%';
+        switch(i){
+            case 0: val=((cur/cap)*100).toFixed(2)+'%'; break;
+            case 1: val=cap+'%'; break;
+            case 2: val=((todayPnl/cap)*100).toFixed(2)+'%'; break;
+            case 11: val=((target-cur)/cap*100).toFixed(2)+'%'; break;
+            case 14: val=(todayPnl<-0.05*cap?'STOP':'SAFE'); break;
+        }
+        document.getElementById(`dv-${i}`).innerText=val;
+    });
+
+    // Summary Top 3
+    const sumTop=document.getElementById('summaryTop'); sumTop.innerHTML='';
+    summaryTopLabels.forEach((l,i)=>{
+        let val='0%';
+        if(i===0) val=((cur/cap)*100).toFixed(2)+'%';
+        else if(i===1) val=((todayPnl/cap)*100).toFixed(2)+'%';
+        else val=((target-cur)/cap*100).toFixed(2)+'%';
+        sumTop.innerHTML+=`<div class="summary-box"><small>${l}</small><b>${val}</b></div>`;
+    });
+
+    renderChart(chartData);
+    renderCalendar();
+}
+
+function deleteTrade(id){trades=trades.filter(t=>t.id!==id);localStorage.setItem('trades_master',JSON.stringify(trades));updateSystem();}
+
+function renderChart(data){const ctx=document.getElementById('equityChart').getContext('2d');if(chartObj) chartObj.destroy();chartObj=new Chart(ctx,{type:'line',data:{labels:data.map((_,i)=>i),datasets:[{data:data,borderColor:'#38bdf8',tension:0.3,fill:true,backgroundColor:'rgba(56,189,248,0.05)'}]},options:{maintainAspectRatio:false,scales:{y:{grid:{color:'#1e293b'}},x:{grid:{display:false}}}}});}
+
+function renderCalendar(){const cal=document.getElementById('cal-grid');cal.innerHTML='';trades.forEach(t=>{if(t.date){let day=parseInt(t.date.split('-')[2]);let elem=document.createElement('div');elem.className='cal-day '+(t.pnl>=0?'cal-win':'cal-loss');elem.innerText=day;cal.appendChild(elem);}});for(let d=1;d<=31;d++){if(!document.getElementById('day-'+d)){let div=document.createElement('div');div.className='cal-day';div.innerText=d;cal.appendChild(div);}}}
+
+function exportCSV(){if(trades.length===0) return;
+const headers=lHeaders.slice(0,-1); let csv=headers.join(',')+'\n';
+const cap=parseFloat(document.getElementById('s-cap').value);
+trades.forEach((t,i)=>{csv+=[i+1,t.date,t.sym,t.type,t.lot,t.ent,t.ext,t.tp,t.sl,t.status,t.tin,t.tout,`"${t.strat}"`,`"${t.note}"`,t.rating,((t.pnl/cap)*100).toFixed(2),t.pips,((cur/cap)*100).toFixed(2)].join(',')+'\n';});
+const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='trading_log.csv';link.click();}
+
+init();
+</script>
+</body>
+</html>q1q1Qq11111aa@q1q1Qq11111aa@1×!+`111111+111•1+11°1@`~``1``°AaQQQQQQqaQ1AAq1qqqQ11@1°
